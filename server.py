@@ -1,25 +1,26 @@
-import asyncio
-import websockets
-import json
+from flask import Flask, request
 
-connected_clients = set()
+app = Flask(__name__)
 
-async def handler(websocket):
-    connected_clients.add(websocket)
-    try:
-        async for message in websocket:
-            # Reenvia a posição do jogador para todos os outros conectados
-            for client in connected_clients:
-                if client != websocket:
-                    await client.send(message)
-    except websockets.exceptions.ConnectionClosed:
-        pass
-    finally:
-        connected_clients.remove(websocket)
+players = {}
 
-async def main():
-    async with websockets.serve(handler, "0.0.0.0", 10000):
-        await asyncio.Future()  # roda para sempre
+@app.route('/update')
+def update():
+    player_id = request.args.get('id')
+    x = request.args.get('x', type=float)
+    z = request.args.get('z', type=float)
 
-if __name__ == "__main__":
-    asyncio.run(main())
+    if player_id is not None and x is not None and z is not None:
+        players[player_id] = {"x": x, "z": z}
+
+    other_x, other_z = 0.0, 0.0
+    for pid, pos in players.items():
+        if pid != player_id:
+            other_x = pos["x"]
+            other_z = pos["z"]
+            break
+
+    return f"{other_x},{other_z}"
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=8080)
